@@ -30,13 +30,31 @@ jobs:
 
       - name: Run check script
         id: check
+        shell: bash
         run: |
+          set +e -o pipefail
           chmod +x ./check_updates.sh
-          if ./check_updates.sh; then
-            echo "has_updates=true" >> $GITHUB_OUTPUT
+          # tee 保存输出到文件，同时实时打到日志
+          ./check_updates.sh 2>&1 | tee check_output.txt
+          RC=${PIPESTATUS[0]}
+          set +o pipefail -e
+
+          if [ "$RC" -eq 0 ]; then
+            echo "has_updates=true" >> "$GITHUB_OUTPUT"
           else
-            echo "has_updates=false" >> $GITHUB_OUTPUT
+            echo "has_updates=false" >> "$GITHUB_OUTPUT"
           fi
+
+      # 只在有更新时上传，避免下次 release 混淆
+      - name: Upload check output
+        if: steps.check.outputs.has_updates == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: check-output
+          path: check_output.txt
+          retention-days: 1
+          if-no-files-found: error
+
           
       - name: Commit updated commit IDs if changed
         #if: (github.event_name == 'schedule' && steps.check.outputs.has_updates == 'true')
@@ -239,7 +257,33 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           path: ./artifacts
-      
+
+      # ① 单独下载 check 输出，跟固件分开，避免污染 ./artifacts
+      - name: Download check output
+        uses: actions/download-artifact@v7
+        with:
+          name: check-output
+          path: ./check-artifact
+        continue-on-error: true     # 手动触发（无更新）时产物不存在，跳过不报错
+
+      # ② 装进 step output，多行用随机 delimiter
+      - name: Load check output
+        id: upd
+        shell: bash
+        run: |
+          if [ -s ./check-artifact/check_output.txt ]; then
+            DELIM="EOF_$(openssl rand -hex 8)"
+            {
+              echo "content<<${DELIM}"
+              cat ./check-artifact/check_output.txt
+              echo "${DELIM}"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "content<<EOF_DEFAULT" >> "$GITHUB_OUTPUT"
+            echo "（本次未执行更新检查，可能为手动触发编译）" >> "$GITHUB_OUTPUT"
+            echo "EOF_DEFAULT" >> "$GITHUB_OUTPUT"
+          fi
+          
       - name: Get build datetime
         id: datetime
         run: |
@@ -281,12 +325,23 @@ jobs:
             ---
             🔗 源码仓库: [immortalwrt/immortalwrt]( ${{ env.IMMORTALWRT_REPO }})  
             🌿 分支: 由各配置文件名中的 `@` 标签决定（未标注则默认为 `openwrt-24.10`）
-
+            
+            ---
+            📦 本次更新一览：
+             ${{ steps.upd.outputs.check_output }}
+            
             📌 **手动触发方式**: 在GitHub Actions页面选择build workflow，点击"Run workflow"按钮。
 
             > 🔄 定时编译: 每2天自动运行一次
             > 🚀 手动触发: 随时可以手动启动编译
             > 📊 编译状态: 独立编译每个配置，失败互不影响
+
+            ---
+
+            <details>
+            <summary>📋 本次更新检查详情（点击展开）</summary>
+            ${{ steps.upd.outputs.content }}
+            </details>
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
 
