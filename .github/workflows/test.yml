@@ -266,24 +266,7 @@ jobs:
           path: ./check-artifact
         continue-on-error: true     # 手动触发（无更新）时产物不存在，跳过不报错
 
-      # ② 装进 step output，多行用随机 delimiter
-      - name: Load check output
-        id: upd
-        shell: bash
-        run: |
-          if [ -s ./check-artifact/check_output.txt ]; then
-            DELIM="EOF_$(openssl rand -hex 8)"
-            {
-              echo "content<<${DELIM}"
-              cat ./check-artifact/check_output.txt
-              echo "${DELIM}"
-            } >> "$GITHUB_OUTPUT"
-          else
-            echo "content<<EOF_DEFAULT" >> "$GITHUB_OUTPUT"
-            echo "（本次未执行更新检查，可能为手动触发编译）" >> "$GITHUB_OUTPUT"
-            echo "EOF_DEFAULT" >> "$GITHUB_OUTPUT"
-          fi
-          
+         
       - name: Get build datetime
         id: datetime
         run: |
@@ -292,22 +275,56 @@ jobs:
           sed -i 's/\([0-9]\+\)-\([0-9]\+\)-\([0-9]\+\)_\([0-9]\+\)-\([0-9]\+\)-\([0-9]\+\)/\1--\2--\3_\4:\5:\6/' datetime.txt
           echo "datetimebadge=$(cat datetime.txt)" >> $GITHUB_OUTPUT
 
-      - name: Generate firmware list
-        id: fwlist
+      - name: Build release body
+        id: body
+        shell: bash
+        env:
+          DATETIME_BADGE: ${{ steps.datetime.outputs.datetimebadge }}
+          DATETIME: ${{ steps.datetime.outputs.datetime }}
+          REPO: ${{ github.repository }}
+          REPO_URL: ${{ env.IMMORTALWRT_REPO }}
         run: |
-          echo "firmware_list<<EOF" >> $GITHUB_OUTPUT
-          echo "| 文件名 | Owner | Type | 分支 | 下载链接 |" >> $GITHUB_OUTPUT
-          echo "|--------|-------|------|------|----------|" >> $GITHUB_OUTPUT
-          for f in $(find ./artifacts -type f -name "*.zip"); do
-            fname=$(basename "$f")
-            # 文件名格式: type_for_owner_branch.zip
-            type=$(echo "$fname" | cut -d'_' -f1)
-            owner=$(echo "$fname" | sed -E 's/.*_for_([^_]+)_.*\.zip/\1/')
-            branch=$(echo "$fname" | sed -E 's/.*_for_[^_]+_(.*)\.zip/\1/')
-            url="https://github.com/${{ github.repository }}/releases/download/固件编译于${{ steps.datetime.outputs.datetime }}/$fname"
-            echo "| $fname | $owner | $type | $branch | [下载]($url) |" >> $GITHUB_OUTPUT
-          done
-          echo "EOF" >> $GITHUB_OUTPUT
+          # 用 { ... } > file 构建，全部用 shell，避免表达式注入多行
+          {
+            printf '![Build Date](https://img.shields.io/badge/编译日期-%s-brightgreen)\n\n' "$DATETIME_BADGE"
+
+            printf '📦 编译固件清单：\n'
+            printf '| 文件名 | Owner | Type | 分支 | 下载链接 |\n'
+            printf '|--------|-------|------|------|----------|\n'
+
+            for f in $(find ./artifacts -type f -name "*.zip" | sort); do
+              fname=$(basename "$f")
+              type=$(echo "$fname" | cut -d'_' -f1)
+              owner=$(echo "$fname" | sed -E 's/.*_for_([^_]+)_.*\.zip/\1/')
+              branch=$(echo "$fname" | sed -E 's/.*_for_[^_]+_(.*)\.zip/\1/')
+              url="https://github.com/${REPO}/releases/download/固件编译于${DATETIME}/${fname}"
+              printf '| %s | %s | %s | %s | [下载](%s) |\n' \
+                "$fname" "$owner" "$type" "$branch" "$url"
+            done
+
+            printf '\n---\n'
+            printf '🔗 源码仓库: [immortalwrt/immortalwrt](%s)  \n' "$REPO_URL"
+            printf '🌿 分支: 由各配置文件名中的 `@` 标签决定（未标注则默认为 `openwrt-24.10`）\n\n'
+            printf '📌 **手动触发方式**: 在 GitHub Actions 页面选择 build workflow，点击 "Run workflow"。\n\n'
+            printf '> 🔄 定时编译: 每 2 天自动运行一次\n'
+            printf '> 🚀 手动触发: 随时可以手动启动编译\n'
+            printf '> 📊 编译状态: 独立编译每个配置，失败互不影响\n\n'
+            printf '%s\n\n' '---'
+
+            printf '<details>\n'
+            printf '<summary>📋 本次更新检查详情（点击展开）</summary>\n\n'
+            printf '````\n'
+            if [ -s ./check-artifact/check_output.txt ]; then
+              cat ./check-artifact/check_output.txt
+            else
+              printf '（本次未执行更新检查，可能为手动触发编译）\n'
+            fi
+            printf '````\n'
+            printf '\n</details>\n'
+          } > release_body.md
+
+          echo "=== release_body.md 已生成，共 $(wc -l < release_body.md) 行 ==="
+          head -20 release_body.md
 
       - name: Create release
         id: create_release
@@ -316,34 +333,10 @@ jobs:
           tag_name: "固件编译于${{ steps.datetime.outputs.datetime }}"
           name: "固件编译于 ${{ steps.datetime.outputs.datetime }}"
           files: ./artifacts/**/**/*.zip
-          body: |
-            ![Build Date](https://img.shields.io/badge/编译日期-${{ steps.datetime.outputs.datetimebadge }}-brightgreen)
-            
-            📦 编译固件清单：
-            ${{ steps.fwlist.outputs.firmware_list }}
-
-            ---
-            🔗 源码仓库: [immortalwrt/immortalwrt]( ${{ env.IMMORTALWRT_REPO }})  
-            🌿 分支: 由各配置文件名中的 `@` 标签决定（未标注则默认为 `openwrt-24.10`）
-            
-            ---
-            📦 本次更新一览：
-             ${{ steps.upd.outputs.check_output }}
-            
-            📌 **手动触发方式**: 在GitHub Actions页面选择build workflow，点击"Run workflow"按钮。
-
-            > 🔄 定时编译: 每2天自动运行一次
-            > 🚀 手动触发: 随时可以手动启动编译
-            > 📊 编译状态: 独立编译每个配置，失败互不影响
-
-            ---
-
-            <details>
-            <summary>📋 本次更新检查详情（点击展开）</summary>
-            ${{ steps.upd.outputs.content }}
-            </details>
+          body_path: release_body.md
         env:
           GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+
 
       - name: Cleanup old releases (keep 5)
         env:
