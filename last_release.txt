@@ -1,1 +1,1 @@
-Openwrt-Passwall/openwrt-passwall 26.12.1-1
+Openwrt-Passwall/openwrt-passwall 26.12.13-1
