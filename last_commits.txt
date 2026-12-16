@@ -1,5 +1,5 @@
 https://github.com/Openwrt-Passwall/openwrt-passwall main 38885d95cb099ce866a563c30ec0e817c5a03490
-https://github.com/Openwrt-Passwall/openwrt-passwall-packages main c3dc849a9ed30c0620dc0f27d14f7d15c3e449c7
+https://github.com/Openwrt-Passwall/openwrt-passwall-packages main aa4d4d7cc8b3e3dc954abbe736c07dc51080a35d
 https://github.com/immortalwrt/immortalwrt openwrt-24.10 24a662bd8309844ccf51aba419de4978f4de3876
 https://github.com/immortalwrt/immortalwrt openwrt-25.12 8801380bef723c416a802c27d1d7fd09a87167bf
 https://github.com/immortalwrt/luci openwrt-24.10 fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9
