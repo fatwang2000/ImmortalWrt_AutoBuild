@@ -1,8 +1,8 @@
 https://github.com/Openwrt-Passwall/openwrt-passwall main 38885d95cb099ce866a563c30ec0e817c5a03490
-https://github.com/Openwrt-Passwall/openwrt-passwall-packages main c64fa3fe4454989e709855d18fd2a4392351fdf5
-https://github.com/immortalwrt/immortalwrt openwrt-24.10 24a662bd8309844ccf51aba419de4978f4de3876
-https://github.com/immortalwrt/immortalwrt openwrt-25.12 8801380bef723c416a802c27d1d7fd09a87167bf
-https://github.com/immortalwrt/luci openwrt-24.10 fc5bc1c208cbdc6c32a796abc4963a2bddc10ca9
-https://github.com/immortalwrt/luci openwrt-25.12 f3a8385c9ed93ded6a6ed61ee481a08d6864dc99
-https://github.com/immortalwrt/packages openwrt-24.10 e05f5b7af7951c3ec5013a921f22c93b9c8f27f0
-https://github.com/immortalwrt/packages openwrt-25.12 8d87bed9f6714dfdafe807aedf63f0a35e36b8cc
+https://github.com/Openwrt-Passwall/openwrt-passwall-packages main 2aa6a1db882bc0d3d00d2a74d39c343b4dbcebbe
+https://github.com/immortalwrt/immortalwrt openwrt-24.10 dddb32150f89291c0b68e58dfdf098bfee0691fa
+https://github.com/immortalwrt/immortalwrt openwrt-25.12 8ad73ba681cad9344e94cd4ca2093d681fe28471
+https://github.com/immortalwrt/luci openwrt-24.10 ae91dc6da042e94d8bcb1b4196c7d07374149e53
+https://github.com/immortalwrt/luci openwrt-25.12 3724a7e1ad117328c10d40fc395a2424a5d1dabe
+https://github.com/immortalwrt/packages openwrt-24.10 c9704be2555700c0a887c1be6e6af8266eb7cd26
+https://github.com/immortalwrt/packages openwrt-25.12 61cdb9f00eb3ca55c26ed6aece6be49d785ab0db
